@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Weather Analysis Agent (AG-UI)</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0f172a;
+      color: #e5e7eb;
+      padding: 30px;
+    }
+
+    input {
+      padding: 10px;
+      width: 250px;
+      border-radius: 6px;
+      border: none;
+      margin-right: 10px;
+    }
+
+    button {
+      padding: 10px 16px;
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    .log {
+      background: #020617;
+      padding: 16px;
+      margin-top: 20px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      font-size: 14px;
+    }
+
+    .event {
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+
+<body>
+
+<h2>🌦️ Weather Analysis Agent</h2>
+
+<p>Enter a city:</p>
+
+<input id="cityInput" placeholder="e.g. Bangalore" />
+<button onclick="startAgent()">Analyze Weather</button>
+
+<div id="output" class="log">
+Waiting for input…
+</div>
+
+<script>
+let source = null;
+
+function startAgent() {
+  const city = document.getElementById("cityInput").value.trim();
+  const output = document.getElementById("output");
+
+  if (!city) {
+    output.textContent = "❌ Please enter a city.";
+    return;
+  }
+
+  output.textContent = "";
+  if (source) source.close();
+
+  source = new EventSource(`http://localhost:8000/events?city=${city}`);
+
+  source.addEventListener("thinking", e => {
+    append(`${JSON.parse(e.data).msg}`);
+  });
+
+  source.addEventListener("tool_call", e => {
+    const data = JSON.parse(e.data);
+    append(`Tool running: ${data.tool}`);
+  });
+
+  source.addEventListener("analysis", e => {
+    append(`Analysis:\n${JSON.stringify(JSON.parse(e.data), null, 2)}`);
+  });
+
+  source.addEventListener("risk", e => {
+    append(`⚠️ Risk Level: ${JSON.parse(e.data).level}`);
+  });
+
+  source.addEventListener("final", e => {
+    append(`✅ Final Result:\n${JSON.stringify(JSON.parse(e.data), null, 2)}`);
+    source.close();
+  });
+
+  source.onerror = () => {
+    append("❌ Connection error.");
+    source.close();
+  };
+}
+
+function append(text) {
+  const output = document.getElementById("output");
+  output.textContent += text + "\n\n";
+}
+</script>
+
+</body>
+</html>
